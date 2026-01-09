@@ -1,0 +1,95 @@
+-- BASE TIMER ESP | SEM GUI | BLOQUEIO 2º/3º ANDAR | DELTA
+
+local Workspace = game:GetService("Workspace")
+local RunService = game:GetService("RunService")
+
+local esp = {}
+local lastValue = {}
+local lastChange = {}
+
+-- Função para criar ESP
+local function createESP(main)
+	if esp[main] then return esp[main].Label end
+
+	local bb = Instance.new("BillboardGui")
+	bb.Name = "BaseTimerESP"
+	bb.Size = UDim2.fromOffset(240, 88)
+	bb.StudsOffset = Vector3.new(0, 7.2, 0)
+	bb.AlwaysOnTop = true
+	bb.Parent = main
+
+	local txt = Instance.new("TextLabel")
+	txt.Size = UDim2.fromScale(1,1)
+	txt.BackgroundTransparency = 1
+	txt.Font = Enum.Font.GothamBold
+	txt.TextSize = 32
+	txt.TextWrapped = true
+	txt.TextColor3 = Color3.fromRGB(255,255,255)
+	txt.TextStrokeTransparency = 0
+	txt.TextStrokeColor3 = Color3.fromRGB(0,0,0)
+	txt.Text = "..."
+
+	txt.Parent = bb
+	esp[main] = {Gui = bb, Label = txt}
+	return txt
+end
+
+-- Função para pegar o label do timer
+local function getRemainingLabel(main)
+	for _, d in ipairs(main:GetDescendants()) do
+		if d:IsA("TextLabel") and d.Name == "RemainingTime" then
+			return d
+		end
+	end
+	return nil
+end
+
+-- Loop principal usando Heartbeat
+RunService.Heartbeat:Connect(function()
+	local plots = Workspace:FindFirstChild("Plots")
+	if not plots then return end
+
+	for _, plot in pairs(plots:GetChildren()) do
+		local purchases = plot:FindFirstChild("Purchases")
+		if not purchases then continue end
+
+		-- 🔒 BLOQUEIO 2º e 3º andar
+		if purchases:FindFirstChild("SecondFloor") or purchases:FindFirstChild("ThirdFloor") then
+			continue
+		end
+
+		-- ✅ SOMENTE PRIMEIRO ANDAR
+		local block = purchases:FindFirstChild("FirstFloor") or purchases:FindFirstChild("PlotBlock")
+		if not block then continue end
+
+		local main = block:FindFirstChild("Main")
+		if not main then continue end
+
+		local label = createESP(main)
+		local rem = getRemainingLabel(main)
+		local now = os.clock()
+		local key = main:GetFullName()
+
+		if not rem or not rem.Text or rem.Text == "" then
+			label.Text = "Unlocked"
+			label.TextColor3 = Color3.fromRGB(0,255,0)
+		else
+			local num = tonumber(rem.Text:match("%d+"))
+
+			if lastValue[key] ~= rem.Text then
+				lastValue[key] = rem.Text
+				lastChange[key] = now
+			end
+
+			if (num and num <= 1) or (not num) or (now - (lastChange[key] or now) > 1.2) then
+				label.Text = "Unlocked"
+				label.TextColor3 = Color3.fromRGB(0,255,0)
+			else
+				label.Text = rem.Text
+				label.TextColor3 = Color3.fromRGB(255,255,255)
+			end
+		end
+
+		label.TextStrokeColor3 = Color3.fromRGB(0,0,0)
+	end
+end)
